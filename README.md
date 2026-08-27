@@ -6,8 +6,6 @@ The system accepts images and videos, runs the selected computer-vision models i
 
 ![Factory Shield System factory safety overview](assets/IMGs/factory_shield_overview.jpg)
 
-_Overview image source: [Unsplash](https://unsplash.com/), downloaded for project documentation._
-
 ## Overview
 
 Factory Shield is designed for two complementary factory workflows:
