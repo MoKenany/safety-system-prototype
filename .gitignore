@@ -1,0 +1,67 @@
+# Python environments
+venv/
+.venv/
+env/
+backend/venv/
+frontend/venv/
+
+# Python cache and build artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+dist/
+*.egg-info/
+.eggs/
+
+# Test and coverage artifacts
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+.tox/
+.nox/
+
+# Type checker and linter caches
+.mypy_cache/
+.pyright/
+.ruff_cache/
+
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+
+# Temporary uploads and generated output
+backend/temp_uploads/*
+*.log
+*.tmp
+*.bak
+
+# Model weights and generated media
+*.pt
+*.onnx
+*.engine
+*.weights
+*.mp4
+*.avi
+*.mov
+*.jpg
+*.jpeg
+*.png
+
+# Streamlit local data
+.streamlit/secrets.toml
+.streamlit/cache/
+
+# IDE and OS files
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+.idea/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
