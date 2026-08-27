@@ -1,99 +1,175 @@
-# Integration — PPE / Defect / Fall Detection
+# Factory Shield System
 
-مشروع الـ Integration بتاع الـ Person 5: backend يشغّل التلات موديلز، وفرونت إند Streamlit
-بسيط ومرن يعرض النتايج جنب بعض. **مفيش قاعدة بيانات في المشروع** خالص، زي ما اتطلب.
+Factory Shield System is an AI-powered visual safety and industrial inspection platform for manufacturing environments. It combines worker safety monitoring and surface-condition analysis in one FastAPI backend with a focused Streamlit interface.
 
-## هيكل المشروع
+The system accepts images and videos, runs the selected computer-vision models independently, and presents annotated results for fast operational review.
 
+![Factory Shield System factory safety overview](assets/IMGs/factory_shield_overview.jpg)
+
+_Overview image source: [Unsplash](https://unsplash.com/), downloaded for project documentation._
+
+## Overview
+
+Factory Shield is designed for two complementary factory workflows:
+
+- **Worker safety:** identify personal protective equipment (PPE) compliance and detect potential falls.
+- **Industrial inspection:** identify surface defects and segment rust or corrosion regions.
+
+Each model has its own configuration, input path, confidence threshold, and inference flow. Image requests return structured detections and an annotated image. Video requests are processed frame by frame and return an annotated MP4 for playback and download.
+
+## Core Features
+
+### PPE Detection
+
+Detects PPE-related classes such as helmets, vests, gloves, goggles, and boots, including missing-PPE classes when represented by the trained model.
+
+![PPE detection example](assets/IMGs/PPE.jpeg)
+
+### Defect Detection
+
+Analyzes industrial surfaces and returns detected defect regions, class names, confidence values, and annotated images or videos.
+
+![Defect detection example](assets/IMGs/defect_seg_detection.jpeg)
+
+### Rust Segmentation
+
+Identifies rust or corrosion regions and returns segmentation overlays, detected regions, and the percentage of the image covered by the predicted mask.
+
+![Rust segmentation example](assets/IMGs/defect_seg_detection.jpeg)
+
+### Fall Detection
+
+Uses pose keypoints, posture scoring, tracking, and temporal history. It supports both static image analysis and video analysis. Video processing tracks people across frames and flags frames where the fall score reaches the configured threshold.
+
+![Fall detection example](assets/IMGs/Fall.jpeg)
+
+## Input and Output
+
+### Image workflow
+
+- Upload one JPG, JPEG, PNG, or BMP image.
+- Select one or more features.
+- Run the selected models independently.
+- View the annotated image, detection count, classes, confidence values, fall status, or segmentation area.
+
+### Video workflow
+
+- Upload an MP4, AVI, MOV, or MKV video.
+- Select one or more features.
+- Each selected model processes the video frame by frame.
+- The backend encodes the result as browser-compatible H.264 MP4.
+- The frontend plays the result and provides a download button for every model.
+
+## System Architecture
+
+```text
+                    +----------------------+
+                    |  Streamlit Frontend  |
+                    |  Image / Video UI    |
+                    +----------+-----------+
+                               |
+                         HTTP multipart
+                               |
+                    +----------v-----------+
+                    |     FastAPI API      |
+                    | upload + routing     |
+                    +----+----+----+-------+
+                         |    |    |
+              +----------+    |    +-----------+
+              |               |                |
+        +-----v-----+  +------v------+  +------v-------+
+        | PPE Model |  | Defect     |  | Segmentation |
+        | ONNX      |  | YOLO       |  | YOLO Seg     |
+        +-----------+  +-------------+  +--------------+
+                               |
+                        +------v------+
+                        | Fall Model  |
+                        | Pose + Track|
+                        +-------------+
 ```
-Integration/
+
+## Project Structure
+
+```text
+Factory-Shield-System/
+├── assets/
+│   ├── IMGs/
+│   │   ├── PPE.jpeg
+│   │   ├── defect_seg_detection.jpeg
+│   │   └── Fall.jpeg
+│   └── Notebooks/
+│       ├── final-ppe-detection.ipynb
+│       ├── defect_detection.ipynb
+│       └── Rust_Corrosion_Segmentation.ipynb
 ├── backend/
+│   ├── app.py                         # Backend launcher and port cleanup
 │   ├── app/
-│   │   ├── main.py                    # FastAPI app - endpoints للموديلات
-│   │   ├── config.py                  # مسارات الـ weights + أسماء الكلاسات + thresholds
+│   │   ├── main.py                    # FastAPI application and endpoints
+│   │   ├── config.py                  # Model paths and thresholds
 │   │   ├── models/
-│   │   │   ├── onnx_yolo.py           # wrapper عام لأي موديل ONNX (PPE + Defect)
-│   │   │   └── fall_model.py          # adapter بيشغّل fall_detection_service.py الأصلي
+│   │   │   ├── fall_model.py          # Fall image/video adapter
+│   │   │   └── ultralytics_models.py  # Detection and segmentation adapter
 │   │   ├── services/
-│   │   │   └── fall_detection_service.py   # ملفك الأصلي زي ما هو، من غير أي تعديل في المنطق
+│   │   │   └── fall_detection_service.py
 │   │   └── utils/
-│   │       └── image_utils.py         # عمل نسخة (copy) للصورة لكل موديل + base64
+│   │       └── image_utils.py
 │   ├── weights/
-│   │   ├── PPE_YOLO11s_model_best.onnx
-│   │   ├── defect_model_best.onnx
-│   │   └── yolov8n-pose.pt
-│   └── requirements.txt
-└── frontend/
-    ├── streamlit_app.py                # الواجهة
-    └── requirements.txt
+│   │   ├── ppe.onnx
+│   │   ├── defect.pt
+│   │   ├── rust_segmentation.pt
+│   │   └── fall_pose.pt
+│   └── temp_uploads/                   # Runtime temporary media
+├── frontend/
+│   └── streamlit_app.py               # Streamlit interface
+├── requirements.txt                   # Shared dependencies
+├── SETUP_GUIDE.md                     # Installation and execution guide
+└── .gitignore
 ```
 
-## ليه كل موديل شغال بطريقة مختلفة؟
+## API Endpoints
 
-- **PPE** و **Defect**: موديلين `.onnx` — استخدمنا `onnxruntime` مباشرة (سريع وخفيف, من غير
-  ما نحتاج نصدّر أو نعتمد على مكتبة ultralytics وقت الـ inference).
-- **Fall Detection**: هو الوحيد اللي معاه ملف بايثون خاص بيه (`fall_detection_service.py`)
-  فيه منطق مختلف (pose keypoints + posture scoring). إحنا **مانعناش الملف ده ولا غيرنا في
-  منطقه** — بس عملنا `fall_model.py` كـ adapter بيستورد الملف الأصلي ويشغّل
-  `detect_fall_in_image()` منه زي ما هي، وبس وجّهنا `MODEL_PATH` بتاعه لمكان الـ weights في
-  المشروع الجديد.
+| Method | Endpoint | Purpose |
+|---|---|---|
+| `GET` | `/health` | Backend health check |
+| `POST` | `/predict/ppe` | PPE image inference |
+| `POST` | `/predict/defect` | Defect image inference |
+| `POST` | `/predict/segmentation` | Rust segmentation image inference |
+| `POST` | `/predict/fall` | Fall image inference |
+| `POST` | `/predict/ppe/video` | PPE video inference |
+| `POST` | `/predict/defect/video` | Defect video inference |
+| `POST` | `/predict/segmentation/video` | Rust segmentation video inference |
+| `POST` | `/predict/fall/video` | Fall tracking video inference |
 
-## عمل نسخة (copy) لكل موديل
+Interactive API documentation is available at `http://127.0.0.1:8000/docs` while the backend is running.
 
-في `main.py`، كل صورة توصل بتتحول لـ `numpy array` مرة واحدة، وبعدين بناخد
-`image.copy()` مستقل لكل موديل قبل ما نبعتها له — عشان لو أي موديل رسم (annotate) على
-نسختـه، النسخ التانية تفضل نضيفة زي ما هي.
+## Model Artifacts
 
-## طريقة التشغيل
+The runtime models are stored together in `backend/weights`. The notebooks in `assets/Notebooks` document the training workflows and preprocessing assumptions used for PPE, defect detection, and rust segmentation.
 
-### 1) الـ backend
+Before deployment, verify that `defect.pt` and `rust_segmentation.pt` are the trained project weights and that their embedded class names match the intended datasets. The runtime can load the files technically, but correct predictions depend on using the trained checkpoint files.
 
-```bash
-cd backend
-python -m venv venv && source venv/bin/activate      # (اختياري لكن مستحسن)
-pip install -r requirements.txt
-uvicorn app.main:app --reload --port 8000
-```
+## Results
 
-الـ endpoints:
-- `POST /predict/ppe`     — صورة -> نتيجة موديل الـ PPE بس
-- `POST /predict/defect`  — صورة -> نتيجة موديل الـ Defect بس
-- `POST /predict/fall`    — صورة -> نتيجة موديل الـ Fall Detection بس
-- `POST /predict/all`     — صورة -> نتيجة التلات موديلز مع بعض
-- `GET  /health`          — تأكيد إن السيرفر شغال
+The platform produces:
 
-توثيق تلقائي (Swagger) على: `http://localhost:8000/docs`
+- Bounding boxes and class labels for detection models.
+- Confidence values for each detected object.
+- Pose-based posture labels and fall status.
+- Segmentation overlays and segmented-area percentage.
+- Annotated images and browser-compatible annotated videos.
+- Downloadable output videos for every selected video model.
 
-### 2) الـ frontend
+## Technology Stack
 
-```bash
-cd frontend
-pip install -r requirements.txt
-streamlit run streamlit_app.py
-```
+- Python 3.13
+- FastAPI and Uvicorn
+- Ultralytics YOLO and YOLO Segmentation
+- OpenCV
+- NumPy
+- imageio-ffmpeg for browser-compatible video encoding
+- Streamlit
+- Pandas, Requests, and Pillow
 
-هيفتح على `http://localhost:8501` — من الـ sidebar تقدر تغيّر عنوان الـ backend وتحدد
-أنهي موديلات تشتغل.
+## Setup
 
-## حاجات لازم تعدّلها بنفسك
-
-- **أسماء كلاسات موديل الـ Defect** في `backend/app/config.py` (`DEFECT_CLASS_NAMES`) —
-  حاليًا حطيت أسماء placeholder (`defect_0`, `defect_1`, ...) لإني معنديش أسماء الكلاسات
-  الحقيقية اللي اتدرب عليها الموديل. استبدلها بالأسماء من `data.yaml` بتاعك.
-- تأكد إن ترتيب `PPE_CLASS_NAMES` في نفس ملف الـ config مطابق لترتيب الكلاسات في تدريب
-  موديل الـ PPE بتاع Person 1 (حطيت الترتيب المتوقع بناءً على الـ 10 classes اللي ذكرتها).
-- الـ `CONF_THRESHOLD` و `IOU_THRESHOLD` لكل موديل قابلين للتعديل في نفس الملف لو حسيت إن
-  فيه false positives كتير أو العكس.
-
-## English summary
-
-`backend/` is a FastAPI service exposing one endpoint per model (`/predict/ppe`,
-`/predict/defect`, `/predict/fall`) plus a combined `/predict/all`. Each incoming image is
-copied independently per model before inference, so annotations from one model never leak
-into another's result. The PPE and Defect models (ONNX) run through a shared
-`OnnxYoloDetector` wrapper using `onnxruntime`. The Fall Detection model is the only one with
-its own Python file — it is kept unmodified in `services/fall_detection_service.py`, and a
-thin adapter (`models/fall_model.py`) just points its `MODEL_PATH` at the new weights
-location and calls `detect_fall_in_image()` as-is. `frontend/` is a Streamlit app that lets
-the user upload one image, choose which models to run, and view each model's annotated
-result and detections table side by side. No database is included, per your request.
+See [SETUP_GUIDE.md](SETUP_GUIDE.md) for the complete installation and execution process, starting with Git and Python and ending with the running application.

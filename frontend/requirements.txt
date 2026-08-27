@@ -1,4 +1,0 @@
-streamlit==1.40.2
-requests==2.32.3
-pillow==11.0.0
-pandas==2.2.3

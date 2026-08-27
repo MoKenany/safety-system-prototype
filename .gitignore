@@ -40,17 +40,18 @@ backend/temp_uploads/*
 *.tmp
 *.bak
 
-# Model weights and generated media
-*.pt
-*.onnx
-*.engine
-*.weights
+# Generated media and runtime artifacts
 *.mp4
 *.avi
 *.mov
-*.jpg
-*.jpeg
-*.png
+
+# Keep project assets, model weights, and training notebooks trackable
+!assets/IMGs/
+!assets/IMGs/*.jpg
+!assets/IMGs/*.jpeg
+!assets/IMGs/*.png
+!assets/Notebooks/
+!assets/Notebooks/*.ipynb
 
 # Streamlit local data
 .streamlit/secrets.toml

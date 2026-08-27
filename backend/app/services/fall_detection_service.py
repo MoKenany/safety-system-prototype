@@ -149,10 +149,12 @@ def detect_fall_in_image(
             continue
         keypoints_data = result.keypoints.xy.cpu().numpy()
         boxes_data = result.boxes.xyxy.cpu().numpy()
-        for keypoints, box in zip(keypoints_data, boxes_data):
+        confidences = result.boxes.conf.cpu().numpy() if result.boxes.conf is not None else np.ones(len(boxes_data))
+        for keypoints, box, confidence in zip(keypoints_data, boxes_data, confidences):
             if len(keypoints) < 13 or not np.all(keypoints[[5, 6, 11, 12], 0] > 0):
                 continue
             posture = _image_score_posture(keypoints, box)
+            posture["confidence"] = float(confidence)
             people.append(posture)
             color = (0, 0, 255) if posture["posture"] == "Falling" else ((0, 165, 255) if posture["posture"] == "Lying" else (0, 255, 0))
             x1, y1, x2, y2 = posture["box"]

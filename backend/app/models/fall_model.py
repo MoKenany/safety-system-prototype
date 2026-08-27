@@ -44,7 +44,8 @@ def predict(image: np.ndarray):
         detections.append({
             "class_id": 0 if person["posture"] == "Standing" else (1 if person["posture"] == "Lying" else 2),
             "class_name": person["posture"],
-            "confidence": round(person["fall_score"] / 100.0, 4),
+            "confidence": round(person.get("confidence", 0.0), 4),
+            "fall_score": person["fall_score"],
             "box": [float(x1), float(y1), float(x2), float(y2)],
         })
 
@@ -53,3 +54,12 @@ def predict(image: np.ndarray):
         "annotated_image": result["annotated_image"],
         "fall_detected": result["fall_detected"],
     }
+
+
+def process_video(input_path, output_path):
+    """Run the original temporal fall-detection pipeline on a video file."""
+    return fall_engine.process_video(
+        input_path=input_path,
+        output_path=output_path,
+        model=_get_model(),
+    )
